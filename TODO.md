@@ -25,8 +25,6 @@
 - [x] Run `npm run dev` to confirm it works
 - [x] Push the first commit to GitHub
 
-## Next
-
 ### 4. Prepare content
 - [ ] Short intro and headline
 - [ ] 3 projects: title, blurb, tech used, links, screenshot

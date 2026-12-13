@@ -1,120 +1,119 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect } from 'react'
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from 'motion/react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+function Backdrop() {
+  const reduceMotion = useReducedMotion()
+
+  // Motion values update the DOM directly, so mouse movement causes no re-renders.
+  const pointerX = useMotionValue(window.innerWidth * 0.7)
+  const pointerY = useMotionValue(window.innerHeight * 0.35)
+  const x = useSpring(pointerX, { stiffness: 120, damping: 24 })
+  const y = useSpring(pointerY, { stiffness: 120, damping: 24 })
+  const mask = useMotionTemplate`radial-gradient(320px circle at ${x}px ${y}px, #000, transparent)`
+
+  useEffect(() => {
+    if (reduceMotion) return
+
+    const handleMove = (event) => {
+      pointerX.set(event.clientX)
+      pointerY.set(event.clientY)
+    }
+
+    window.addEventListener('pointermove', handleMove, { passive: true })
+    return () => window.removeEventListener('pointermove', handleMove)
+  }, [reduceMotion, pointerX, pointerY])
 
   return (
+    <div className="backdrop" aria-hidden="true">
+      <div className="backdrop__grid" />
+      <motion.div
+        className="backdrop__glow"
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
+      />
+      <span className="backdrop__signal" />
+      <span className="backdrop__signal" />
+      <span className="backdrop__signal" />
+    </div>
+  )
+}
+
+function App() {
+  return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      <Backdrop />
 
-      <div className="ticks"></div>
+      <div className="mx-auto max-w-6xl px-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 py-6">
+          <a href="#top" className="font-semibold text-bright">
+            Your Name
+          </a>
+          <nav aria-label="Main" className="flex gap-6">
+            <a href="#projects" className="hover:text-mint">
+              Projects
+            </a>
+            <a href="#contact" className="hover:text-mint">
+              Contact
+            </a>
+          </nav>
+        </header>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
+        <main id="top">
+          <section className="grid min-h-[80svh] items-center gap-12 py-16 lg:grid-cols-[1.4fr_1fr]">
+            <div>
+              <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">
+                I build web apps that are fast and easy to use.
+              </h1>
+              <p className="mt-6 max-w-prose text-lg">
+                I&apos;m Your Name, a developer working with React and
+                JavaScript. Replace this with one or two sentences about what you
+                do.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <a
+                  href="#projects"
+                  className="rounded-md bg-mint px-5 py-3 font-semibold text-ink hover:brightness-110"
                 >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
+                  View projects
+                </a>
+                <a
+                  href="/resume.pdf"
+                  download
+                  className="rounded-md border border-line bg-ink px-5 py-3 font-semibold text-bright hover:border-mint"
                 >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+                  Download resume
+                </a>
+              </div>
+            </div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+            <div className="terminal">
+              <p className="terminal__title">~/portfolio</p>
+              <pre className="terminal__body">
+                <span className="terminal__prompt">$ </span>cat stack.txt{'\n'}
+                React, Vite, Tailwind CSS, Motion{'\n'}
+                <span className="terminal__prompt">$ </span>
+                <span className="terminal__cursor" />
+              </pre>
+            </div>
+          </section>
+
+          <section id="projects" className="border-t border-line py-24">
+            <h2 className="text-3xl font-semibold">Projects</h2>
+            <p className="mt-4">Your three featured projects go here.</p>
+          </section>
+
+          <section id="contact" className="border-t border-line py-24">
+            <h2 className="text-3xl font-semibold">Contact</h2>
+            <p className="mt-4">Your Formspree form and social links go here.</p>
+          </section>
+        </main>
+      </div>
     </>
   )
 }
