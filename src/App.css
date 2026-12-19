@@ -1,4 +1,4 @@
-/* ---------- Background: signal grid ---------- */
+/* ---------- Background: monochrome precision grid ---------- */
 .backdrop {
   --cell: 48px;
   position: fixed;
@@ -18,15 +18,15 @@
 /* Faint grid that is always visible */
 .backdrop__grid {
   background-image:
-    linear-gradient(to right, rgb(169 184 204 / 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(169 184 204 / 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgb(161 166 173 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(161 166 173 / 0.055) 1px, transparent 1px);
 }
 
-/* Mint grid, revealed only around the cursor (mask is set in App.jsx) */
+/* Cool-white grid, revealed only around the cursor */
 .backdrop__glow {
   background-image:
-    linear-gradient(to right, rgb(94 242 184 / 0.55) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(94 242 184 / 0.55) 1px, transparent 1px);
+    linear-gradient(to right, rgb(221 225 229 / 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(221 225 229 / 0.18) 1px, transparent 1px);
 }
 
 /* Short pulses travelling along grid lines */
@@ -35,9 +35,9 @@
   left: 0;
   width: 160px;
   height: 1px;
-  background: linear-gradient(to right, transparent, var(--color-mint));
+  background: linear-gradient(to right, transparent, rgb(221 225 229 / 0.45));
   transform: translateX(-160px);
-  animation: travel 9s linear infinite;
+  animation: travel 15s linear infinite;
 }
 
 .backdrop__signal:nth-of-type(3) {
@@ -46,13 +46,13 @@
 
 .backdrop__signal:nth-of-type(4) {
   top: calc(var(--cell) * 9);
-  animation-duration: 13s;
+  animation-duration: 19s;
   animation-delay: 4s;
 }
 
 .backdrop__signal:nth-of-type(5) {
   top: calc(var(--cell) * 14);
-  animation-duration: 11s;
+  animation-duration: 17s;
   animation-delay: 7s;
 }
 
@@ -71,8 +71,8 @@
 /* ---------- Terminal panel ---------- */
 .terminal {
   border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: rgb(17 29 48 / 0.9);
+  border-radius: 8px;
+  background: rgb(21 23 26 / 0.96);
   font-family: var(--font-mono);
   font-size: 0.875rem;
 }
@@ -91,7 +91,7 @@
 }
 
 .terminal__prompt {
-  color: var(--color-mint);
+  color: var(--color-accent);
 }
 
 .terminal__cursor {
@@ -99,7 +99,7 @@
   width: 0.6ch;
   height: 1.1em;
   vertical-align: text-bottom;
-  background: var(--color-mint);
+  background: var(--color-accent);
   animation: blink 1s steps(1) infinite;
 }
 

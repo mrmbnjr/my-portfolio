@@ -6,6 +6,7 @@ import {
   useReducedMotion,
   useSpring,
 } from 'motion/react'
+import Navbar from './components/Navbar.jsx'
 import './App.css'
 
 function Backdrop() {
@@ -49,19 +50,11 @@ function App() {
     <>
       <Backdrop />
 
-      <div className="mx-auto max-w-6xl px-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 py-6">
+      <div className="mx-auto max-w-6xl px-6 pb-[clamp(7rem,8vw,8rem)]">
+        <header className="py-6">
           <a href="#top" className="font-semibold text-bright">
             Your Name
           </a>
-          <nav aria-label="Main" className="flex gap-6">
-            <a href="#projects" className="hover:text-mint">
-              Projects
-            </a>
-            <a href="#contact" className="hover:text-mint">
-              Contact
-            </a>
-          </nav>
         </header>
 
         <main id="top">
@@ -78,14 +71,14 @@ function App() {
               <div className="mt-8 flex flex-wrap gap-4">
                 <a
                   href="#projects"
-                  className="rounded-md bg-mint px-5 py-3 font-semibold text-ink hover:brightness-110"
+                  className="rounded-[8px] bg-accent px-5 py-3 font-semibold text-ink hover:bg-bright hover:-translate-y-0.5"
                 >
                   View projects
                 </a>
                 <a
                   href="/resume.pdf"
                   download
-                  className="rounded-md border border-line bg-ink px-5 py-3 font-semibold text-bright hover:border-mint"
+                  className="rounded-[8px] border border-line bg-panel px-5 py-3 font-semibold text-bright hover:border-accent hover:-translate-y-0.5"
                 >
                   Download resume
                 </a>
@@ -103,6 +96,11 @@ function App() {
             </div>
           </section>
 
+          <section id="about" className="border-t border-line py-24">
+            <h2 className="text-3xl font-semibold">About</h2>
+            <p className="mt-4 max-w-prose">Your profile and capabilities go here.</p>
+          </section>
+
           <section id="projects" className="border-t border-line py-24">
             <h2 className="text-3xl font-semibold">Projects</h2>
             <p className="mt-4">Your three featured projects go here.</p>
@@ -114,6 +112,7 @@ function App() {
           </section>
         </main>
       </div>
+      <Navbar />
     </>
   )
 }
