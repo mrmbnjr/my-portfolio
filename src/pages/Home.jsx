@@ -1,4 +1,3 @@
-
 import { useRef, useState } from 'react'
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import PortraitCanvas from '../components/PortraitCanvas.jsx'
@@ -6,58 +5,72 @@ import About from './About.jsx'
 import Contact from './Contact.jsx'
 import Project from './Project.jsx'
 
-const STOPS = [
-  { id: 'top', x: 0, y: -0.08, zoom: 1.16, theme: 'portrait' },
-  { id: 'about', x: -0.13, y: -0.05, zoom: 1.12, theme: 'earth' },
-  { id: 'projects', x: 0, y: 0, zoom: 1.2, theme: 'saturn' },
-  { id: 'contact', x: 0.13, y: 0.04, zoom: 1.08, theme: 'jupiter' },
+// x and y place each object (positive x moves it left). `exit` is the side a
+// planet leaves toward: 1 is right, -1 is left.
+const SCENES = [
+  { id: 'top', theme: 'portrait', x: 0, y: -0.08, size: 1.16, exit: 0 },
+  { id: 'about', theme: 'earth', x: -0.13, y: -0.05, size: 1.5, exit: 1 },
+  { id: 'projects', theme: 'saturn', x: 0.1, y: 0, size: 1.1, exit: -1 },
+  { id: 'contact', theme: 'jupiter', x: 0.13, y: 0.04, size: 1.2, exit: 0 },
 ]
+
+// Screens of scrolling between scenes. Raise it for slower travel.
+const SCREENS_PER_LEG = 2
+const TRACK_LENGTH = (SCENES.length - 1) * SCREENS_PER_LEG
 
 const SECTIONS = [
   {
     id: 'about',
     alignment: 'justify-start',
     Component: About,
+    sceneIndex: 1,
   },
   {
     id: 'projects',
     alignment: 'justify-end',
     Component: Project,
+    sceneIndex: 2,
   },
   {
     id: 'contact',
     alignment: 'justify-end',
     Component: Contact,
+    sceneIndex: 3,
   },
 ]
 
+// How visible a section is at a given scroll progress, from 0 to 1.
+function getSectionVisibility(value, sceneIndex, reduceMotion) {
+  const position = value * TRACK_LENGTH
+
+  if (reduceMotion) {
+    // Match the canvas, which shows the nearest scene.
+    return Math.round(position / SCREENS_PER_LEG) === sceneIndex ? 1 : 0
+  }
+
+  // Fully visible near the scene, then fades out.
+  const distance = Math.abs(position - sceneIndex * SCREENS_PER_LEG)
+  return Math.min(1, Math.max(0, (0.7 - distance) / 0.4))
+}
+
 function ContentLayer({
   section,
-  index,
+  sectionIndex,
   progress,
   activeIndex,
   reduceMotion,
 }) {
   const SectionContent = section.Component
-  const step = 1 / (STOPS.length - 1)
-  const center = index * step
 
-  const opacity = useTransform(progress, (value) => {
-    if (reduceMotion) {
-      return Math.round(value * (STOPS.length - 1)) === index ? 1 : 0
-    }
-
-    return Math.max(
-      0,
-      1 - Math.abs(value - center) / (step * 0.48),
-    )
-  })
+  const opacity = useTransform(progress, (value) =>
+    getSectionVisibility(value, section.sceneIndex, reduceMotion),
+  )
 
   const pointerEvents = useTransform(opacity, (value) =>
     value > 0.5 ? 'auto' : 'none',
   )
 
-  const isActive = activeIndex === index
+  const isActive = activeIndex === sectionIndex
 
   return (
     <motion.section
@@ -74,7 +87,7 @@ function ContentLayer({
 
 function Home() {
   const trackRef = useRef(null)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const [activeIndex, setActiveIndex] = useState(-1)
 
   const reduceMotion = useReducedMotion() ?? false
 
@@ -99,10 +112,11 @@ function Home() {
   })
 
   useMotionValueEvent(progress, 'change', (value) => {
-    const index = Math.round(value * (STOPS.length - 1))
-
-    setActiveIndex((current) =>
-      current === index ? current : index,
+    setActiveIndex(
+      SECTIONS.findIndex(
+        (section) =>
+          getSectionVisibility(value, section.sceneIndex, reduceMotion) > 0.5,
+      ),
     )
   })
 
@@ -113,15 +127,15 @@ function Home() {
       <div
         ref={trackRef}
         className="relative"
-        style={{ height: `${STOPS.length * 100}svh` }}
+        style={{ height: `${(TRACK_LENGTH + 1) * 100}svh` }}
       >
-        {STOPS.slice(1).map((stop, index) => (
+        {SCENES.slice(1).map((scene, index) => (
           <span
-            key={stop.id}
-            id={stop.id}
+            key={scene.id}
+            id={scene.id}
             aria-hidden="true"
             className="pointer-events-none absolute left-0 h-px w-px"
-            style={{ top: `${(index + 1) * 100}svh` }}
+            style={{ top: `${(index + 1) * SCREENS_PER_LEG * 100}svh` }}
           />
         ))}
 
@@ -129,14 +143,15 @@ function Home() {
           <PortraitCanvas
             progress={progress}
             reduceMotion={reduceMotion}
-            stops={STOPS}
+            scenes={SCENES}
+            screensPerLeg={SCREENS_PER_LEG}
           />
 
-          {SECTIONS.map((section, index) => (
+          {SECTIONS.map((section, sectionIndex) => (
             <ContentLayer
               key={section.id}
               section={section}
-              index={index + 1}
+              sectionIndex={sectionIndex}
               progress={progress}
               activeIndex={activeIndex}
               reduceMotion={reduceMotion}

@@ -1,17 +1,15 @@
-
 import { useEffect, useRef, useState } from 'react'
 import portrait from '../assets/portrait.jpg'
 
 const ASSEMBLY_DURATION = 1600
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+const STAR_COUNT = 450
+// How many times farther away a planet starts before it approaches.
+const APPROACH_DISTANCE = 14
+// Camera distance used for perspective inside a single object.
+const OBJECT_DEPTH = 3
 
-const COLORS = [
-  '#4d6597',
-  '#7492cd',
-  '#a5beef',
-  '#d3e4ff',
-  '#f8fbff',
-]
+const COLORS = ['#4d6597', '#7492cd', '#a5beef', '#d3e4ff', '#f8fbff']
 
 const PLANET_COLORS = {
   earth: ['#061b3a', '#0d4d80', '#45a7c0', '#4e9760', '#f3f3db'],
@@ -19,11 +17,9 @@ const PLANET_COLORS = {
   jupiter: ['#754431', '#e7c99b', '#bf7950', '#9b5639', '#c96b4a'],
 }
 
-const clamp = (value, min, max) =>
-  Math.min(Math.max(value, min), max)
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
-const lerp = (a, b, t) =>
-  a + (b - a) * t
+const lerp = (a, b, t) => a + (b - a) * t
 
 function smoothstep(start, end, value) {
   const t = clamp((value - start) / (end - start), 0, 1)
@@ -55,41 +51,26 @@ function calculateParticleTone(particle, theme) {
       [1.02, 0.55, 0.88, 0.36],
       [2.35, -0.48, 0.25, 0.18],
     ].some(([centerLongitude, centerLatitude, width, height]) =>
-      isInsideContinent(
-        longitude,
-        latitude,
-        centerLongitude,
-        centerLatitude,
-        width,
-        height,
-      ),
+      isInsideContinent(longitude, latitude, centerLongitude, centerLatitude, width, height),
     )
 
     if (isLand) return latitude < -0.35 ? 3 : 4
-    if (Math.sin(longitude * 8 + latitude * 14 + particle.seed) > 0.86) {
-      return 4
-    }
+    if (Math.sin(longitude * 8 + latitude * 14 + particle.seed) > 0.86) return 4
 
     return particle.sphereZ > 0.05 ? 2 : 0
   }
 
   if (theme === 'saturn') {
-    if (particle.isSaturnRing) {
-      return particle.ringRadius > 0.62 ? 4 : 1
-    }
+    if (particle.isSaturnRing) return particle.ringRadius > 0.62 ? 4 : 1
 
     const bands = Math.sin(latitude * 24 + particle.seed * 0.12)
     return bands > 0.55 ? 2 : bands < -0.55 ? 0 : 3
   }
 
   if (theme === 'jupiter') {
-    if (isInsideContinent(longitude, latitude, 0.55, -0.22, 0.34, 0.15)) {
-      return 4
-    }
+    if (isInsideContinent(longitude, latitude, 0.55, -0.22, 0.34, 0.15)) return 4
 
-    const bands = Math.sin(
-      latitude * 30 + Math.sin(longitude * 1.5) * 1.8,
-    )
+    const bands = Math.sin(latitude * 30 + Math.sin(longitude * 1.5) * 1.8)
     return bands > 0.6 ? 1 : bands < -0.6 ? 3 : 2
   }
 
@@ -103,77 +84,49 @@ function getParticleTone(particle, theme) {
   return particle.tone
 }
 
-function blendColor(from, to, amount) {
-  const start = Number.parseInt(from.slice(1), 16)
-  const end = Number.parseInt(to.slice(1), 16)
-  const channels = [16, 8, 0].map((shift) => {
-    const startChannel = (start >> shift) & 0xff
-    const endChannel = (end >> shift) & 0xff
-    return Math.round(lerp(startChannel, endChannel, amount))
-  })
-
-  return `#${channels
-    .map((channel) => channel.toString(16).padStart(2, '0'))
-    .join('')}`
-}
-
-function getBlendedColors(fromTheme, toTheme, amount) {
-  const fromColors = PLANET_COLORS[fromTheme] ?? COLORS
-  const toColors = PLANET_COLORS[toTheme] ?? COLORS
-
-  return fromColors.map((color, index) =>
-    blendColor(color, toColors[index] ?? color, amount),
-  )
-}
-
 /* ----------------------------------
-   CAMERA
+   TIMELINE
 ---------------------------------- */
 
-function getCamera(progress, stops, reduceMotion) {
-  const position = clamp(progress, 0, 1) * (stops.length - 1)
+// Returns what to draw at a scroll position. Between two scenes the current one
+// leaves while the next approaches from far away, so planets never break apart.
+function getObjects(position, scenes, screensPerLeg, reduceMotion) {
+  const resting = (scene) => ({
+    scene,
+    size: scene.size,
+    alpha: 1,
+    offset: 1,
+    slide: 0,
+    dissolve: 0,
+  })
+  const leg = position / screensPerLeg
 
-  if (reduceMotion) {
-    const stop = stops[Math.round(position)]
+  if (reduceMotion) return [resting(scenes[Math.round(leg)])]
 
-    return {
-      ...stop,
-      fromTheme: stop.theme,
-      toTheme: stop.theme,
-      themeProgress: 0,
-    }
-  }
+  const index = Math.min(Math.floor(leg), scenes.length - 2)
+  const t = clamp(leg - index, 0, 1)
+  const current = scenes[index]
+  const next = scenes[index + 1]
+  const leave = smoothstep(0.15, 0.65, t)
+  const arrive = smoothstep(0.4, 0.95, t)
+  const isPortrait = current.theme === 'portrait'
 
-  const index = Math.min(
-    Math.floor(position),
-    stops.length - 2,
-  )
-
-  const start = stops[index]
-  const end = stops[index + 1]
-
-  const amount = smoothstep(
-    0.12,
-    0.88,
-    position - index,
-  )
-
-  return {
-    x: lerp(start.x, end.x, amount),
-    y: lerp(start.y, end.y, amount),
-
-    zoom: Math.exp(
-      lerp(
-        Math.log(start.zoom),
-        Math.log(end.zoom),
-        amount,
-      ),
-    ),
-
-    fromTheme: start.theme,
-    toTheme: end.theme,
-    themeProgress: amount,
-  }
+  return [
+    {
+      ...resting(current),
+      // Planets glide past; the portrait dissolves into the stars instead.
+      size: current.size * (isPortrait ? 1 : 1 + leave * 0.6),
+      alpha: 1 - leave,
+      slide: current.exit * leave * 0.65,
+      dissolve: isPortrait ? leave : 0,
+    },
+    {
+      ...resting(next),
+      size: next.size / lerp(APPROACH_DISTANCE, 1, arrive),
+      alpha: smoothstep(0, 0.35, arrive),
+      offset: arrive,
+    },
+  ].filter((object) => object.alpha > 0.01)
 }
 
 /* ----------------------------------
@@ -181,82 +134,54 @@ function getCamera(progress, stops, reduceMotion) {
 ---------------------------------- */
 
 function getParticlePosition(particle, theme, time) {
-  const {
-    x,
-    y,
-    z,
-    seed,
-    scatterX,
-    scatterY,
-    sphereX,
-    sphereY,
-    sphereZ,
-  } = particle
+  if (theme === 'portrait') return [particle.x, particle.y, particle.z]
 
-  const radius = Math.sqrt(x * x + y * y)
+  const angle = time * (theme === 'saturn' ? 0.12 : 0.18)
+  const isRing = theme === 'saturn' && particle.isSaturnRing
+  const pointX = isRing ? particle.ringX : particle.sphereX
+  const pointY = isRing ? particle.ringY : particle.sphereY
+  const pointZ = isRing ? particle.ringZ : particle.sphereZ
 
-  switch (theme) {
-    case 'orbit': {
-      const drift = 0.035 * clamp(radius / 0.8, 0, 1)
-      const angle = seed + time * 0.25
+  return [
+    pointX * Math.cos(angle) - pointZ * Math.sin(angle),
+    pointY,
+    pointX * Math.sin(angle) + pointZ * Math.cos(angle),
+  ]
+}
 
-      return [
-        x - Math.sin(angle) * drift,
-        y + Math.cos(angle) * drift,
-        z + Math.sin(angle) * 0.025,
-      ]
-    }
+/* ----------------------------------
+   STARS
+---------------------------------- */
 
-    case 'earth':
-    case 'saturn':
-    case 'jupiter': {
-      const angle = time * (theme === 'saturn' ? 0.12 : 0.18)
-      const point = theme === 'saturn' && particle.isSaturnRing
-        ? [particle.ringX, particle.ringY, particle.ringZ]
-        : [sphereX, sphereY, sphereZ]
+function createStars() {
+  return Array.from({ length: STAR_COUNT }, () => ({
+    x: Math.random() * 2 - 1,
+    y: Math.random() * 2 - 1,
+    depth: Math.random(),
+    radius: 0.5 + Math.random() * 0.8,
+  }))
+}
 
-      const rotatedX =
-        point[0] * Math.cos(angle) -
-        point[2] * Math.sin(angle)
+// Scrolling moves the camera forward: stars spread outward and grow.
+function drawStars(context, stars, travel, width, height) {
+  context.fillStyle = '#d3e4ff'
 
-      const rotatedZ =
-        point[0] * Math.sin(angle) +
-        point[2] * Math.cos(angle)
+  for (const star of stars) {
+    const depth = 0.12 + ((((star.depth - travel) % 1) + 1) % 1) * 0.88
+    const x = width / 2 + (star.x * width * 0.5) / depth
+    const y = height / 2 + (star.y * height * 0.5) / depth
 
-      return [
-        rotatedX,
-        point[1],
-        rotatedZ,
-      ]
-    }
+    if (x < 0 || x > width || y < 0 || y > height) continue
 
-    case 'tiles': {
-      return [
-        scatterX,
-        scatterY,
-        Math.sin(seed + time * 0.2) * 0.025,
-      ]
-    }
-
-    case 'signal': {
-      const ring = 0.28 + Math.abs(scatterY) * 0.52
-
-      const pulse =
-        1 + Math.sin(time * 1.5 + seed) * 0.035
-
-      const angle = seed + time * 0.08
-
-      return [
-        Math.cos(angle) * ring * 1.35 * pulse,
-        Math.sin(angle) * ring * 0.9 * pulse,
-        Math.sin(seed + time) * 0.08,
-      ]
-    }
-
-    case 'portrait':
-    default:
-      return [x, y, z]
+    // Fade in far away and out up close, so recycled stars never pop.
+    context.globalAlpha =
+      0.7 * smoothstep(0, 0.3, 1 - depth) * smoothstep(0.12, 0.3, depth) + 0.08
+    context.beginPath()
+    context.arc(x, y, Math.min(star.radius / Math.sqrt(depth), 2.2), 0, Math.PI * 2)
+    context.fill()
   }
+
+  context.globalAlpha = 1
 }
 
 /* ----------------------------------
@@ -266,58 +191,36 @@ function getParticlePosition(particle, theme, time) {
 async function samplePortrait(src, cols) {
   const image = new Image()
   image.src = src
-
   await image.decode()
 
-  const rows = Math.round(
-    cols * (image.height / image.width),
-  )
-
+  const rows = Math.round(cols * (image.height / image.width))
   const aspect = rows / cols
 
   const sampleCanvas = document.createElement('canvas')
   sampleCanvas.width = cols
   sampleCanvas.height = rows
 
-  const context = sampleCanvas.getContext('2d', {
-    willReadFrequently: true,
-  })
-
-  if (!context) {
-    throw new Error('Portrait sampling canvas unavailable')
-  }
+  const context = sampleCanvas.getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('Portrait sampling canvas unavailable')
 
   context.drawImage(image, 0, 0, cols, rows)
-
-  const { data } = context.getImageData(
-    0,
-    0,
-    cols,
-    rows,
-  )
+  const { data } = context.getImageData(0, 0, cols, rows)
 
   const pixelCount = cols * rows
-
   const background = new Uint8Array(pixelCount)
   const queue = new Int32Array(pixelCount)
 
   // Identify bright, neutral background pixels.
   const isBackgroundCandidate = (index) => {
     const offset = index * 4
-
     const red = data[offset]
     const green = data[offset + 1]
     const blue = data[offset + 2]
-    const alpha = data[offset + 3]
 
-    if (alpha < 20) return true
+    if (data[offset + 3] < 20) return true
 
-    const luminance =
-      (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
-
-    const chroma =
-      Math.max(red, green, blue) -
-      Math.min(red, green, blue)
+    const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+    const chroma = Math.max(red, green, blue) - Math.min(red, green, blue)
 
     return luminance > 0.78 && chroma < 48
   }
@@ -325,12 +228,7 @@ async function samplePortrait(src, cols) {
   let queueEnd = 0
 
   const addBackgroundPixel = (index) => {
-    if (
-      background[index] ||
-      !isBackgroundCandidate(index)
-    ) {
-      return
-    }
+    if (background[index] || !isBackgroundCandidate(index)) return
 
     background[index] = 1
     queue[queueEnd++] = index
@@ -348,11 +246,7 @@ async function samplePortrait(src, cols) {
   }
 
   // Remove connected background pixels.
-  for (
-    let queueIndex = 0;
-    queueIndex < queueEnd;
-    queueIndex += 1
-  ) {
+  for (let queueIndex = 0; queueIndex < queueEnd; queueIndex += 1) {
     const index = queue[queueIndex]
     const row = Math.floor(index / cols)
     const col = index - row * cols
@@ -369,64 +263,32 @@ async function samplePortrait(src, cols) {
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const pixel = row * cols + col
-
       if (background[pixel]) continue
 
       const offset = pixel * 4
-
       const luminance =
         (0.2126 * data[offset] +
           0.7152 * data[offset + 1] +
           0.0722 * data[offset + 2]) / 255
 
-      const hash = Math.sin(
-        (col + 1) * 127.1 +
-        (row + 1) * 311.7,
-      ) * 43758.5453
-
+      const hash = Math.sin((col + 1) * 127.1 + (row + 1) * 311.7) * 43758.5453
       const noise = hash - Math.floor(hash)
 
-      const secondHash = Math.sin(
-        (col + 1) * 269.5 +
-        (row + 1) * 183.3,
-      ) * 24634.6345
-
-      const secondNoise =
-        secondHash - Math.floor(secondHash)
-
-      const x =
-        (col + 0.5 + (noise - 0.5) * 0.5) / cols - 0.5
-
-      const y =
-        (row + 0.5 + (secondNoise - 0.5) * 0.5) / cols -
-        aspect / 2
+      const secondHash = Math.sin((col + 1) * 269.5 + (row + 1) * 183.3) * 24634.6345
+      const secondNoise = secondHash - Math.floor(secondHash)
 
       particles.push({
-        x,
-        y,
-
-        // Subtle artificial portrait depth.
-        z: (luminance - 0.5) * 0.12,
-
-        size: clamp(
-          0.3 + luminance * 0.48 + noise * 0.16,
-          0.28,
-          0.95,
-        ),
-
-        tone: Math.min(
-          COLORS.length - 1,
-          Math.floor(luminance * 5),
-        ),
-
+        x: (col + 0.5 + (noise - 0.5) * 0.5) / cols - 0.5,
+        y: (row + 0.5 + (secondNoise - 0.5) * 0.5) / cols - aspect / 2,
+        // Subtle artificial depth: highlights sit nearer the camera.
+        z: (0.5 - luminance) * 0.12,
+        size: clamp(0.3 + luminance * 0.48 + noise * 0.16, 0.28, 0.95),
+        tone: Math.min(COLORS.length - 1, Math.floor(luminance * 5)),
         seed: noise * Math.PI * 2,
-
         scatterX: (noise - 0.5) * 2.8,
         scatterY: (secondNoise - 0.5) * 2,
-
         startX: (Math.random() - 0.5) * 1.8,
         startY: (Math.random() - 0.5) * aspect * 1.8,
-
         sphereX: 0,
         sphereY: 0,
         sphereZ: 0,
@@ -441,58 +303,60 @@ async function samplePortrait(src, cols) {
 
   // Distribute all particles across a Fibonacci sphere.
   const particleCount = particles.length
+  const saturnRingParticles = []
 
   for (let index = 0; index < particleCount; index += 1) {
-    const vertical =
-      1 - (index / Math.max(particleCount - 1, 1)) * 2
-
-    const sphereRadius = Math.sqrt(
-      Math.max(0, 1 - vertical * vertical),
-    )
-
+    const particle = particles[index]
+    const vertical = 1 - (index / Math.max(particleCount - 1, 1)) * 2
+    const sphereRadius = Math.sqrt(Math.max(0, 1 - vertical * vertical))
     const angle = index * GOLDEN_ANGLE
 
-    particles[index].sphereX =
-      Math.cos(angle) * sphereRadius * 0.39
-
-    particles[index].sphereY =
-      vertical * 0.39
-
-    particles[index].sphereZ =
-      Math.sin(angle) * sphereRadius * 0.39
+    particle.sphereX = Math.cos(angle) * sphereRadius * 0.39
+    particle.sphereY = vertical * 0.39
+    particle.sphereZ = Math.sin(angle) * sphereRadius * 0.39
 
     if (index % 3 === 0) {
-      const ringRadius =
-        0.43 + clamp((particles[index].scatterX + 1.4) / 2.8, 0, 1) * 0.27
-      const ringAngle = angle + particles[index].seed
+      const ringRadius = 0.43 + clamp((particle.scatterX + 1.4) / 2.8, 0, 1) * 0.27
+      const ringAngle = angle + particle.seed
 
-      particles[index].isSaturnRing = true
-      particles[index].ringRadius = ringRadius
-      particles[index].ringX = Math.cos(ringAngle) * ringRadius
-      particles[index].ringY =
-        Math.sin(ringAngle) * ringRadius * 0.22 +
-        particles[index].scatterY * 0.003
-      particles[index].ringZ = Math.sin(ringAngle) * ringRadius * 0.98
+      particle.isSaturnRing = true
+      particle.ringRadius = ringRadius
+      particle.ringX = Math.cos(ringAngle) * ringRadius
+      particle.ringY = Math.sin(ringAngle) * ringRadius * 0.22
+      particle.ringZ = Math.sin(ringAngle) * ringRadius * 0.98
+      saturnRingParticles.push(particle)
     }
 
-    const particle = particles[index]
     particle.earthTone = calculateParticleTone(particle, 'earth')
     particle.saturnTone = calculateParticleTone(particle, 'saturn')
     particle.jupiterTone = calculateParticleTone(particle, 'jupiter')
   }
 
-  return {
-    particles,
-    cols,
-    aspect,
+  if (saturnRingParticles.length > 0) {
+    const ringCenter = saturnRingParticles.reduce(
+      (center, particle) => ({
+        x: center.x + particle.ringX,
+        y: center.y + particle.ringY,
+        z: center.z + particle.ringZ,
+      }),
+      { x: 0, y: 0, z: 0 },
+    )
+
+    for (const particle of saturnRingParticles) {
+      particle.ringX -= ringCenter.x / saturnRingParticles.length
+      particle.ringY -= ringCenter.y / saturnRingParticles.length
+      particle.ringZ -= ringCenter.z / saturnRingParticles.length
+    }
   }
+
+  return { particles, cols, aspect }
 }
 
 /* ----------------------------------
    CANVAS RENDERER
 ---------------------------------- */
 
-function PortraitCanvas({ progress, reduceMotion, stops }) {
+function PortraitCanvas({ progress, reduceMotion, scenes, screensPerLeg }) {
   const canvasRef = useRef(null)
   const [error, setError] = useState(false)
 
@@ -506,289 +370,136 @@ function PortraitCanvas({ progress, reduceMotion, stops }) {
     }
 
     let particles = null
+    const stars = createStars()
     let frameId = 0
-
     let width = 0
     let height = 0
     let pixelRatio = 1
-
     let assemblyStartedAt = null
-    let lastFrameTime = 0
     let cancelled = false
 
     const draw = (timestamp) => {
       frameId = 0
 
-      if (
-        cancelled ||
-        !particles ||
-        width === 0 ||
-        height === 0
-      ) {
-        return
-      }
+      if (cancelled || !particles || width === 0 || height === 0) return
 
-      // Limit drawing to approximately 40 FPS.
-      if (timestamp - lastFrameTime < 25) {
-        frameId = window.requestAnimationFrame(draw)
-        return
-      }
-
-      lastFrameTime = timestamp
-
-      if (assemblyStartedAt === null) {
-        assemblyStartedAt = timestamp
-      }
+      if (assemblyStartedAt === null) assemblyStartedAt = timestamp
 
       const assemblyProgress = reduceMotion
         ? 1
-        : Math.min(
-            (timestamp - assemblyStartedAt) / ASSEMBLY_DURATION,
-            1,
-          )
+        : Math.min((timestamp - assemblyStartedAt) / ASSEMBLY_DURATION, 1)
+      const assemblyEase = 1 - Math.pow(1 - assemblyProgress, 3)
 
-      const assemblyEase =
-        1 - Math.pow(1 - assemblyProgress, 3)
+      const position =
+        clamp(progress.get(), 0, 1) * (scenes.length - 1) * screensPerLeg
+      const objects = getObjects(position, scenes, screensPerLeg, reduceMotion)
 
-      const camera = getCamera(
-        progress.get(),
-        stops,
-        reduceMotion,
-      )
-      const colors = getBlendedColors(
-        camera.fromTheme,
-        camera.toTheme,
-        camera.themeProgress,
-      )
-
-      const scale =
-        Math.min(
-          width * 0.82,
-          (height * 0.72) / particles.aspect,
-        ) * camera.zoom
-
+      const scale = Math.min(width * 0.82, (height * 0.72) / particles.aspect)
       const cell = scale / particles.cols
-      const centerY = height / 2
-
-      // Separate particles by color and depth.
-      const groups = Array.from(
-        { length: colors.length * 4 },
-        () => [],
-      )
-
-      context.setTransform(
-        pixelRatio,
-        0,
-        0,
-        pixelRatio,
-        0,
-        0,
-      )
-
-      context.clearRect(0, 0, width, height)
-
       const time = reduceMotion ? 0 : timestamp * 0.001
 
-      for (
-        let index = 0;
-        index < particles.particles.length;
-        index += 1
-      ) {
-        const particle = particles.particles[index]
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+      context.clearRect(0, 0, width, height)
+      drawStars(context, stars, reduceMotion ? 0 : position * 0.45, width, height)
 
-        const from = getParticlePosition(
-          particle,
-          camera.fromTheme,
-          time,
-        )
+      for (const object of objects) {
+        const { scene, size, alpha, offset, slide, dissolve } = object
+        const colors = PLANET_COLORS[scene.theme] ?? COLORS
+        // An approaching planet emerges from the middle of the screen.
+        const centerX = width / 2 - scene.x * scale * scene.size * offset + slide * width
+        const centerY = height / 2 - scene.y * scale * scene.size * offset
 
-        const to = getParticlePosition(
-          particle,
-          camera.toTheme,
-          time,
-        )
+        // Separate particles by color and depth.
+        const groups = Array.from({ length: colors.length * 4 }, () => [])
 
-        const normalizedX = lerp(
-          particle.startX,
-          lerp(from[0], to[0], camera.themeProgress),
-          assemblyEase,
-        )
+        for (const particle of particles.particles) {
+          const [px, py, pz] = getParticlePosition(particle, scene.theme, time)
+          const normalizedX = lerp(particle.startX, px, assemblyEase)
+          const normalizedY = lerp(particle.startY, py, assemblyEase)
+          const normalizedZ = pz * assemblyEase
+          const perspective = (size * OBJECT_DEPTH) / (OBJECT_DEPTH + normalizedZ)
 
-        const normalizedY = lerp(
-          particle.startY,
-          lerp(from[1], to[1], camera.themeProgress),
-          assemblyEase,
-        )
+          let x = centerX + normalizedX * scale * perspective
+          let y = centerY + normalizedY * scale * perspective
 
-        const normalizedZ = lerp(
-          0,
-          lerp(from[2], to[2], camera.themeProgress),
-          assemblyEase,
-        )
+          if (dissolve > 0) {
+            // Disperse in every direction, so no box-shaped edge forms.
+            const travel =
+              dissolve * dissolve * Math.abs(particle.scatterY) * Math.max(width, height)
+            x += Math.cos(particle.seed) * travel
+            y += Math.sin(particle.seed) * travel
+          }
 
-        // Simulated perspective projection.
-        const perspective =
-          1 / Math.max(0.45, 1 - normalizedZ * 0.9)
+          if (x < -cell || x > width + cell || y < -cell || y > height + cell) continue
 
-        const x =
-          (normalizedX - camera.x) *
-            scale *
-            perspective +
-          width / 2
+          const radius = Math.max(cell * particle.size * perspective * 0.5, 0.35)
+          // Negative z is nearer the camera, so it is drawn brighter.
+          const depth = clamp(0.35 + (0.4 - normalizedZ) * 0.9, 0.22, 1)
+          const depthBin = Math.min(3, Math.floor(depth * 4))
 
-        const y =
-          (normalizedY - camera.y) *
-            scale *
-            perspective +
-          centerY
-
-        const radius =
-          cell * particle.size * perspective * 0.5
-
-        if (
-          x < -cell ||
-          x > width + cell ||
-          y < -cell ||
-          y > height + cell
-        ) {
-          continue
+          groups[getParticleTone(particle, scene.theme) * 4 + depthBin].push(x, y, radius)
         }
 
-        const depth = clamp(
-          0.35 + (normalizedZ + 0.4) * 0.9,
-          0.22,
-          1,
-        )
+        // Draw particles in batches.
+        for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+          const group = groups[groupIndex]
+          if (group.length === 0) continue
 
-        const depthBin = Math.min(
-          3,
-          Math.floor(depth * 4),
-        )
+          const tone = Math.floor(groupIndex / 4)
+          const depthBin = groupIndex % 4
 
-        const tone = Math.round(lerp(
-          getParticleTone(particle, camera.fromTheme),
-          getParticleTone(particle, camera.toTheme),
-          camera.themeProgress,
-        ))
-        const groupIndex = tone * 4 + depthBin
+          context.beginPath()
 
-        groups[groupIndex].push(x, y, radius)
-      }
+          for (let index = 0; index < group.length; index += 3) {
+            const x = group[index]
+            const y = group[index + 1]
+            const radius = group[index + 2]
 
-      // Draw particles in batches.
-      for (
-        let groupIndex = 0;
-        groupIndex < groups.length;
-        groupIndex += 1
-      ) {
-        const group = groups[groupIndex]
+            context.moveTo(x + radius, y)
+            context.arc(x, y, radius, 0, Math.PI * 2)
+          }
 
-        if (group.length === 0) continue
-
-        const tone = Math.floor(groupIndex / 4)
-        const depthBin = groupIndex % 4
-
-        context.beginPath()
-
-        for (
-          let index = 0;
-          index < group.length;
-          index += 3
-        ) {
-          const x = group[index]
-          const y = group[index + 1]
-          const radius = group[index + 2]
-
-          context.moveTo(x + radius, y)
-
-          context.arc(
-            x,
-            y,
-            radius,
-            0,
-            Math.PI * 2,
-          )
+          context.fillStyle = colors[tone]
+          context.globalAlpha = (0.28 + depthBin * 0.22) * alpha
+          context.shadowColor = colors[tone]
+          context.shadowBlur = tone > 2 ? 5 : 0
+          context.fill()
         }
 
-        context.fillStyle = colors[tone]
-
-        context.globalAlpha =
-          0.28 + depthBin * 0.22
-
-        context.shadowColor = colors[tone]
-        context.shadowBlur = tone > 2 ? 5 : 1.5
-
-        context.fill()
+        context.globalAlpha = 1
+        context.shadowBlur = 0
       }
 
-      context.globalAlpha = 1
-      context.shadowBlur = 0
-
-      const hasContinuousAnimation = [
-        camera.fromTheme,
-        camera.toTheme,
-      ].some((theme) =>
-        [
-          'orbit',
-          'earth',
-          'saturn',
-          'jupiter',
-          'signal',
-        ].includes(theme),
+      const hasContinuousAnimation = objects.some(
+        (object) => object.scene.theme !== 'portrait',
       )
 
-      if (
-        assemblyProgress < 1 ||
-        (hasContinuousAnimation && !reduceMotion)
-      ) {
+      if (assemblyProgress < 1 || (hasContinuousAnimation && !reduceMotion)) {
         frameId = window.requestAnimationFrame(draw)
       }
     }
 
     const requestDraw = () => {
-      if (!frameId && !cancelled) {
-        frameId = window.requestAnimationFrame(draw)
-      }
+      if (!frameId && !cancelled) frameId = window.requestAnimationFrame(draw)
     }
-
-    /* Canvas resizing */
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect()
-
       width = bounds.width
       height = bounds.height
-
-      pixelRatio = Math.min(
-        window.devicePixelRatio || 1,
-        1.75,
-      )
-
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75)
       canvas.width = Math.round(width * pixelRatio)
       canvas.height = Math.round(height * pixelRatio)
-
       requestDraw()
     }
 
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(canvas)
-
     resize()
 
-    /* Listen to Motion scroll progress */
+    const unsubscribe = progress.on('change', requestDraw)
 
-    const unsubscribe = progress.on(
-      'change',
-      requestDraw,
-    )
-
-    /* Load and sample portrait */
-
-    const cols = window.innerWidth < 640
-      ? 96
-      : window.innerWidth < 1024
-        ? 128
-        : 160
+    const cols = window.innerWidth < 640 ? 96 : window.innerWidth < 1024 ? 128 : 160
 
     samplePortrait(portrait, cols)
       .then((sampled) => {
@@ -800,22 +511,17 @@ function PortraitCanvas({ progress, reduceMotion, stops }) {
       .catch((samplingError) => {
         if (cancelled) return
 
-        console.error(
-          'Unable to create portrait particles:',
-          samplingError,
-        )
-
+        console.error('Unable to create portrait particles:', samplingError)
         setError(true)
       })
 
     return () => {
       cancelled = true
-
       window.cancelAnimationFrame(frameId)
       resizeObserver.disconnect()
       unsubscribe()
     }
-  }, [progress, reduceMotion, stops])
+  }, [progress, reduceMotion, scenes, screensPerLeg])
 
   if (error) {
     return (
