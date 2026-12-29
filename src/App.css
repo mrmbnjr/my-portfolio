@@ -1,116 +1,67 @@
-/* ---------- Background: monochrome precision grid ---------- */
+
+/* ---------- Main particle scene ---------- */
+
+canvas {
+  display: block;
+}
+
 .backdrop {
-  --cell: 48px;
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 38%,
+      rgb(9 19 41 / 76%),
+      transparent 69%
+    ),
+    #03050b;
 }
 
-.backdrop__grid,
-.backdrop__glow {
+.backdrop__starfield {
   position: absolute;
   inset: 0;
-  background-size: var(--cell) var(--cell);
+  width: 100%;
+  height: 100%;
 }
 
-/* Faint grid that is always visible */
-.backdrop__grid {
-  background-image:
-    linear-gradient(to right, rgb(161 166 173 / 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(161 166 173 / 0.055) 1px, transparent 1px);
+.backdrop__stars-fine {
+  fill: #b7c9e8;
 }
 
-/* Cool-white grid, revealed only around the cursor */
-.backdrop__glow {
-  background-image:
-    linear-gradient(to right, rgb(221 225 229 / 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(221 225 229 / 0.18) 1px, transparent 1px);
+.backdrop__stars-bright {
+  fill: #dceaff;
+  filter: drop-shadow(0 0 4px rgb(130 173 245 / 88%));
 }
 
-/* Short pulses travelling along grid lines */
-.backdrop__signal {
-  position: absolute;
-  left: 0;
-  width: 160px;
-  height: 1px;
-  background: linear-gradient(to right, transparent, rgb(221 225 229 / 0.45));
-  transform: translateX(-160px);
-  animation: travel 15s linear infinite;
+.backdrop__twinkles {
+  fill: none;
+  stroke: rgb(205 224 255 / 92%);
+  stroke-linecap: round;
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 6px rgb(116 164 245 / 88%));
+  animation: twinkle 4s ease-in-out infinite alternate;
 }
 
-.backdrop__signal:nth-of-type(3) {
-  top: calc(var(--cell) * 3);
+.backdrop__twinkles path:nth-child(even) {
+  animation: twinkle 5.5s ease-in-out 1s infinite alternate-reverse;
 }
 
-.backdrop__signal:nth-of-type(4) {
-  top: calc(var(--cell) * 9);
-  animation-duration: 19s;
-  animation-delay: 4s;
-}
+@keyframes twinkle {
+  from {
+    opacity: 0.3;
+  }
 
-.backdrop__signal:nth-of-type(5) {
-  top: calc(var(--cell) * 14);
-  animation-duration: 17s;
-  animation-delay: 7s;
-}
-
-@keyframes travel {
   to {
-    transform: translateX(100vw);
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop__signal {
-    display: none;
-  }
-}
-
-/* ---------- Terminal panel ---------- */
-.terminal {
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  background: rgb(21 23 26 / 0.96);
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-}
-
-.terminal__title {
-  margin: 0;
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.terminal__body {
-  margin: 0;
-  padding: 1rem;
-  line-height: 1.9;
-  white-space: pre-wrap;
-}
-
-.terminal__prompt {
-  color: var(--color-accent);
-}
-
-.terminal__cursor {
-  display: inline-block;
-  width: 0.6ch;
-  height: 1.1em;
-  vertical-align: text-bottom;
-  background: var(--color-accent);
-  animation: blink 1s steps(1) infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .terminal__cursor {
+  .backdrop__twinkles {
     animation: none;
   }
 }

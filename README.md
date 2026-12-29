@@ -18,14 +18,25 @@ A React and Vite portfolio project intended to serve as the main portfolio appli
 ## Project Structure
 
 ```text
-portfolio-project/
+my-portfolio/
 |-- public/                  # Static files served from the site root
+|   `-- ai-mark.png         # Public image asset
 |-- src/
-|   |-- assets/              # Images and other imported source assets
+|   |-- assets/              # Source image and media assets
+|   |   `-- portrait.jpg     # Portrait asset
 |   |-- App.css              # Component-specific styles
 |   |-- App.jsx              # Main application component
 |   |-- index.css            # Global styles and CSS variables
-|   `-- main.jsx             # React entry point
+|   |-- main.jsx             # React entry point
+|   |-- components/          # Reusable UI components
+|   |   |-- Navbar.jsx       # Site navigation
+|   |   `-- PortraitCanvas.jsx # Portrait canvas component
+|   |-- lib/                 # Shared application utilities
+|   `-- pages/               # Portfolio page sections
+|       |-- About.jsx        # About page
+|       |-- Contact.jsx      # Contact page
+|       |-- Home.jsx         # Home page
+|       `-- Project.jsx      # Projects page
 |-- .gitignore               # Git exclusions
 |-- eslint.config.js         # ESLint configuration
 |-- index.html               # HTML entry document
